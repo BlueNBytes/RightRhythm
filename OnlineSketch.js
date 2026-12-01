@@ -3,10 +3,10 @@ const ctx = canvas.getContext("2d");
 
 // ── LANE CONFIGURATION ──
 const LANES = [
-    { key: "d", x: 100, color: "#ec4899", label: "D" },
-    { key: "f", x: 200, color: "#3b82f6", label: "F" },
-    { key: "j", x: 300, color: "#10b981", label: "J" },
-    { key: "k", x: 400, color: "#f59e0b", label: "K" }
+    { key: "d", x: 100, color: "#5ce1e6", label: "D" },
+    { key: "f", x: 200, color: "#ffffff", label: "F" },
+    { key: "j", x: 300, color: "#71c6e2", label: "J" },
+    { key: "k", x: 400, color: "#ffd447", label: "K" }
 ];
 
 const TARGET_Y = 530;
@@ -92,7 +92,7 @@ function hostOnlineGame() {
 
         peer.on('error', (err) => {
             console.error("PeerJS error:", err);
-            setNetworkStatus("Error: " + (err.type || err.message), "#ef4444");
+            setNetworkStatus("Error: " + (err.type || err.message), "#ff5c7a");
         });
 
         peer.on('connection', (conn) => {
@@ -114,7 +114,7 @@ function hostOnlineGame() {
         });
     } catch (err) {
         console.error("Failed to host game:", err);
-        setNetworkStatus("Failed to initialize matchmaker", "#ef4444");
+        setNetworkStatus("Failed to initialize matchmaker", "#ff5c7a");
     }
 }
 
@@ -142,12 +142,12 @@ function joinOnlineGame() {
 
         peer.on('error', (err) => {
             console.error("PeerJS client error:", err);
-            setNetworkStatus("Could not connect to room: " + (err.type || err.message), "#ef4444");
+            setNetworkStatus("Could not connect to room: " + (err.type || err.message), "#ff5c7a");
             document.getElementById("lobbyInitial").style.display = "flex";
         });
     } catch (err) {
         console.error("Failed to join game:", err);
-        setNetworkStatus("Failed to initialize connection", "#ef4444");
+        setNetworkStatus("Failed to initialize connection", "#ff5c7a");
         document.getElementById("lobbyInitial").style.display = "flex";
     }
 }
@@ -170,14 +170,14 @@ function setupConnectionHandlers() {
     });
 
     connection.on('close', () => {
-        setNetworkStatus("Opponent disconnected", "#ef4444");
+        setNetworkStatus("Opponent disconnected", "#ff5c7a");
         alert("Your opponent disconnected from the match.");
         disconnectOnline();
     });
 
     connection.on('error', (err) => {
         console.error("Connection error:", err);
-        setNetworkStatus("Connection error", "#ef4444");
+        setNetworkStatus("Connection error", "#ff5c7a");
     });
 }
 
@@ -380,8 +380,8 @@ function startSynchronizedMatch(delayMs) {
 
 function drawCountdown(num) {
     drawLanes();
-    ctx.fillStyle = "#f59e0b";
-    ctx.font = "bold 48px 'Outfit', sans-serif";
+    ctx.fillStyle = "#ffd447";
+    ctx.font = "54px 'Permanent Marker', 'Outfit', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(num > 0 ? num : "GO!", 250, TARGET_Y - 120);
 }
@@ -389,15 +389,32 @@ function drawCountdown(num) {
 function drawLanes() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "#181818";
+    // Deep navy backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, "#0a1128");
+    bg.addColorStop(1, "#162340");
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const now = performance.now();
 
+    // Slow-drifting hazard-tape stripes (matches the site background)
+    ctx.save();
+    ctx.strokeStyle = "rgba(113, 198, 226, 0.07)";
+    ctx.lineWidth = 18;
+    const shift = (now / 45) % 90;
+    for (let x = -canvas.height - 90 + shift; x < canvas.width + 90; x += 90) {
+        ctx.beginPath();
+        ctx.moveTo(x, canvas.height);
+        ctx.lineTo(x + canvas.height * 0.45, 0);
+        ctx.stroke();
+    }
+    ctx.restore();
+
     LANES.forEach((lane, i) => {
-        // Lane separator
-        ctx.strokeStyle = "#272727";
-        ctx.lineWidth = 1;
+        // Lane separator lines
+        ctx.strokeStyle = "rgba(92, 225, 230, 0.28)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(lane.x - 45, 0);
         ctx.lineTo(lane.x - 45, canvas.height);
@@ -410,46 +427,73 @@ function drawLanes() {
             ctx.stroke();
         }
 
-        // Lane flash
+        // Key-press flash: colour rises from the hit line
+        let pulse = 0;
         if (laneFlashes[i] > now) {
-            const alpha = Math.min(1, (laneFlashes[i] - now) / 120) * 0.15;
-            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-            ctx.fillRect(lane.x - 45, 0, 90, canvas.height);
+            pulse = Math.min(1, (laneFlashes[i] - now) / 160);
+            const grad = ctx.createLinearGradient(0, TARGET_Y, 0, TARGET_Y - 260);
+            grad.addColorStop(0, hexToRgba(lane.color, 0.38 * pulse));
+            grad.addColorStop(1, hexToRgba(lane.color, 0));
+            ctx.fillStyle = grad;
+            ctx.fillRect(lane.x - 45, TARGET_Y - 260, 90, 300);
         }
 
-        // Target receptor
+        // Target receptor (swells when pressed)
+        ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
         ctx.strokeStyle = lane.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(lane.x, TARGET_Y, 22, 0, Math.PI * 2);
+        ctx.arc(lane.x, TARGET_Y, 22 + 6 * pulse, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#888888";
-        ctx.font = "bold 13px 'Outfit', sans-serif";
+        // Key label
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "15px 'Permanent Marker', 'Outfit', sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(lane.label, lane.x, TARGET_Y);
+        ctx.fillText(lane.label, lane.x, TARGET_Y + 1);
     });
 
-    // Target line
-    ctx.strokeStyle = "#333333";
-    ctx.lineWidth = 1;
+    // Horizontal target line
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.55)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(50, TARGET_Y);
     ctx.lineTo(450, TARGET_Y);
     ctx.stroke();
 }
 
+function hexToRgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 function drawNote(lane, noteY) {
     const laneData = LANES[lane];
-    ctx.fillStyle = laneData.color;
+
+    // Ink outline
+    ctx.fillStyle = "#000000";
     ctx.beginPath();
-    ctx.arc(laneData.x, noteY, 18, 0, Math.PI * 2);
+    ctx.arc(laneData.x, noteY, 21, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+    // Coloured body
+    ctx.fillStyle = laneData.color;
+    ctx.beginPath();
+    ctx.arc(laneData.x, noteY, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White inner ring + highlight, like the poster lettering
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(laneData.x, noteY, 12, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.beginPath();
+    ctx.arc(laneData.x - 6, noteY - 6, 3, 0, Math.PI * 2);
+    ctx.fill();
 }
 
 function getPlaybackTime(timestamp) {
@@ -490,12 +534,12 @@ function gameLoop(timestamp) {
     }
 
     if (combo > 1) {
-        ctx.fillStyle = "#f59e0b";
-        ctx.font = "bold 24px 'Outfit', sans-serif";
+        ctx.fillStyle = "#ffd447";
+        ctx.font = "28px 'Permanent Marker', 'Outfit', sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(`${combo}x`, 250, 50);
 
-        ctx.fillStyle = "#666666";
+        ctx.fillStyle = "#7f93b8";
         ctx.font = "11px 'Outfit', sans-serif";
         ctx.fillText("COMBO", 250, 68);
     }
@@ -615,9 +659,9 @@ function updateLocalUI(rating) {
     if (comboEl) comboEl.innerText = `${combo}x`;
     if (ratingEl) {
         ratingEl.innerText = rating;
-        if (rating === "PERFECT") ratingEl.style.color = "#10b981";
-        else if (rating === "GOOD") ratingEl.style.color = "#3b82f6";
-        else if (rating === "MISS") ratingEl.style.color = "#ef4444";
+        if (rating === "PERFECT") ratingEl.style.color = "#5ce1e6";
+        else if (rating === "GOOD") ratingEl.style.color = "#ffffff";
+        else if (rating === "MISS") ratingEl.style.color = "#ff5c7a";
     }
     renderLiveLeaderboard();
 }
@@ -631,9 +675,9 @@ function updateOpponentUI(rating) {
     if (oppComboEl) oppComboEl.innerText = `${oppCombo}x`;
     if (oppRatingEl) {
         oppRatingEl.innerText = rating;
-        if (rating === "PERFECT") oppRatingEl.style.color = "#10b981";
-        else if (rating === "GOOD") oppRatingEl.style.color = "#3b82f6";
-        else if (rating === "MISS") oppRatingEl.style.color = "#ef4444";
+        if (rating === "PERFECT") oppRatingEl.style.color = "#5ce1e6";
+        else if (rating === "GOOD") oppRatingEl.style.color = "#ffffff";
+        else if (rating === "MISS") oppRatingEl.style.color = "#ff5c7a";
     }
     renderLiveLeaderboard();
 }
@@ -703,15 +747,15 @@ function finalizeMatchResults() {
 
     if (score > oppScore) {
         outcomeEl.innerText = "VICTORY";
-        outcomeEl.style.color = "#10b981";
+        outcomeEl.style.color = "#5ce1e6";
         titleEl.innerText = "You Won The Match!";
     } else if (score < oppScore) {
         outcomeEl.innerText = "DEFEAT";
-        outcomeEl.style.color = "#ef4444";
+        outcomeEl.style.color = "#ff5c7a";
         titleEl.innerText = "Opponent Won!";
     } else {
         outcomeEl.innerText = "DRAW";
-        outcomeEl.style.color = "#f59e0b";
+        outcomeEl.style.color = "#ffd447";
         titleEl.innerText = "Equal Score!";
     }
 

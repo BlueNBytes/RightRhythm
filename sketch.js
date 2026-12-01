@@ -3,17 +3,17 @@ const ctx = canvas.getContext("2d");
 
 // ── LANE CONFIGURATION ──
 const LANES = [
-    { key: "d", x: 100, color: "#ec4899", label: "D" },
-    { key: "f", x: 200, color: "#3b82f6", label: "F" },
-    { key: "j", x: 300, color: "#10b981", label: "J" },
-    { key: "k", x: 400, color: "#f59e0b", label: "K" }
+    { key: "d", x: 100, color: "#5ce1e6", label: "D" },
+    { key: "f", x: 200, color: "#ffffff", label: "F" },
+    { key: "j", x: 300, color: "#71c6e2", label: "J" },
+    { key: "k", x: 400, color: "#ffd447", label: "K" }
 ];
 
 const LANES2 = [
-   { key: "ArrowLeft", x: 100, color: "#ec4899", label: "←" }, 
-   { key: "ArrowDown", x: 200, color: "#3b82f6", label: "↓" }, 
-   { key: "ArrowUp", x: 300, color: "#10b981", label: "↑" }, 
-   { key: "ArrowRight", x: 400, color: "#f59e0b", label: "→" }
+   { key: "ArrowLeft", x: 100, color: "#5ce1e6", label: "←" }, 
+   { key: "ArrowDown", x: 200, color: "#ffffff", label: "↓" }, 
+   { key: "ArrowUp", x: 300, color: "#71c6e2", label: "↑" }, 
+   { key: "ArrowRight", x: 400, color: "#ffd447", label: "→" }
 ];
 
 const TARGET_Y = 530;
@@ -66,16 +66,32 @@ function loadSavedKeybinds() {
 function drawLanes() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Flat solid background
-    ctx.fillStyle = "#181818";
+    // Deep navy backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, "#0a1128");
+    bg.addColorStop(1, "#162340");
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const now = performance.now();
 
+    // Slow-drifting hazard-tape stripes (matches the site background)
+    ctx.save();
+    ctx.strokeStyle = "rgba(113, 198, 226, 0.07)";
+    ctx.lineWidth = 18;
+    const shift = (now / 45) % 90;
+    for (let x = -canvas.height - 90 + shift; x < canvas.width + 90; x += 90) {
+        ctx.beginPath();
+        ctx.moveTo(x, canvas.height);
+        ctx.lineTo(x + canvas.height * 0.45, 0);
+        ctx.stroke();
+    }
+    ctx.restore();
+
     activeLanes.forEach((lane, i) => {
-        // Lane separator line
-        ctx.strokeStyle = "#272727";
-        ctx.lineWidth = 1;
+        // Lane separator lines
+        ctx.strokeStyle = "rgba(92, 225, 230, 0.28)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(lane.x - 45, 0);
         ctx.lineTo(lane.x - 45, canvas.height);
@@ -88,57 +104,80 @@ function drawLanes() {
             ctx.stroke();
         }
 
-        // Lane flash on press (flat subtle highlight)
+        // Key-press flash: colour rises from the hit line
+        let pulse = 0;
         if (laneFlashes[i] > now) {
-            const alpha = Math.min(1, (laneFlashes[i] - now) / 120) * 0.15;
-            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-            ctx.fillRect(lane.x - 45, 0, 90, canvas.height);
+            pulse = Math.min(1, (laneFlashes[i] - now) / 160);
+            const grad = ctx.createLinearGradient(0, TARGET_Y, 0, TARGET_Y - 260);
+            grad.addColorStop(0, hexToRgba(lane.color, 0.38 * pulse));
+            grad.addColorStop(1, hexToRgba(lane.color, 0));
+            ctx.fillStyle = grad;
+            ctx.fillRect(lane.x - 45, TARGET_Y - 260, 90, 300);
         }
 
-        // Target receptor circle (flat stroke, NO glow)
+        // Target receptor (swells when pressed)
+        ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
         ctx.strokeStyle = lane.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(lane.x, TARGET_Y, 22, 0, Math.PI * 2);
+        ctx.arc(lane.x, TARGET_Y, 22 + 6 * pulse, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
 
         // Key label
-        ctx.fillStyle = "#888888";
-        ctx.font = "bold 13px 'Outfit', sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "15px 'Permanent Marker', 'Outfit', sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(lane.label, lane.x, TARGET_Y);
+        ctx.fillText(lane.label, lane.x, TARGET_Y + 1);
     });
 
     // Horizontal target line
-    ctx.strokeStyle = "#333333";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.55)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(50, TARGET_Y);
     ctx.lineTo(450, TARGET_Y);
     ctx.stroke();
 }
 
+function hexToRgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 function drawNote(lane, noteY) {
     const laneData = activeLanes[lane];
 
-    // Solid flat note (NO shadow blur / glow)
-    ctx.fillStyle = laneData.color;
+    // Ink outline
+    ctx.fillStyle = "#000000";
     ctx.beginPath();
-    ctx.arc(laneData.x, noteY, 18, 0, Math.PI * 2);
+    ctx.arc(laneData.x, noteY, 21, 0, Math.PI * 2);
     ctx.fill();
 
-    // Clean subtle white border
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+    // Coloured body
+    ctx.fillStyle = laneData.color;
+    ctx.beginPath();
+    ctx.arc(laneData.x, noteY, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White inner ring + highlight, like the poster lettering
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(laneData.x, noteY, 12, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.beginPath();
+    ctx.arc(laneData.x - 6, noteY - 6, 3, 0, Math.PI * 2);
+    ctx.fill();
 }
 
 // ── INITIALIZE ──
 async function initGame() {
     loadSavedKeybinds();
     drawLanes();
-    updateRating("READY", "#3b82f6");
+    updateRating("READY", "#71c6e2");
 
     combo = 0;
     maxCombo = 0;
@@ -219,7 +258,7 @@ async function initGame() {
         console.log(`Loaded chart: ${songData.songTitle} (${totalNotes} notes)`);
     } catch (error) {
         console.error("Failed to load chart:", error);
-        updateRating("LOAD ERROR", "#ef4444");
+        updateRating("LOAD ERROR", "#ff5c7a");
         if (btn) {
             btn.style.display = "inline-flex";
             btn.innerText = "Retry";
@@ -266,7 +305,7 @@ function startGame() {
         drawCountdown(secondsLeft);
         if (secondsLeft <= 0) {
             clearInterval(countdownTimer);
-            updateRating("GO", "#10b981");
+            updateRating("GO", "#5ce1e6");
             isPlaying = true;
             gameStartTime = performance.now();
             if (songAudio) {
@@ -285,8 +324,8 @@ function startGame() {
 
 function drawCountdown(secondsLeft) {
     drawLanes();
-    ctx.fillStyle = "#f59e0b";
-    ctx.font = "bold 48px 'Outfit', sans-serif";
+    ctx.fillStyle = "#ffd447";
+    ctx.font = "54px 'Permanent Marker', 'Outfit', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(secondsLeft > 0 ? secondsLeft : "GO!", 250, TARGET_Y - 120);
 }
@@ -332,12 +371,12 @@ function gameLoop(timestamp) {
 
     // Combo counter
     if (combo > 1) {
-        ctx.fillStyle = "#f59e0b";
-        ctx.font = "bold 24px 'Outfit', sans-serif";
+        ctx.fillStyle = "#ffd447";
+        ctx.font = "28px 'Permanent Marker', 'Outfit', sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(`${combo}x`, 250, 50);
 
-        ctx.fillStyle = "#666666";
+        ctx.fillStyle = "#7f93b8";
         ctx.font = "11px 'Outfit', sans-serif";
         ctx.fillText("COMBO", 250, 68);
     }
@@ -397,13 +436,13 @@ window.addEventListener("keydown", (e) => {
                 perfectHits++;
                 const bonus = Math.min(combo, 20);
                 score += 100 + (bonus * 5);
-                updateRating("PERFECT", "#10b981");
+                updateRating("PERFECT", "#5ce1e6");
             } else if (delta < 100) {
                 combo++;
                 goodHits++;
                 const bonus = Math.min(combo, 20);
                 score += 50 + (bonus * 2);
-                updateRating("GOOD", "#3b82f6");
+                updateRating("GOOD", "#ffffff");
             } else {
                 onMiss();
             }
@@ -418,7 +457,7 @@ window.addEventListener("keydown", (e) => {
 function onMiss() {
     combo = 0;
     missCount++;
-    updateRating("MISS", "#ef4444");
+    updateRating("MISS", "#ff5c7a");
     updateComboUI();
 }
 
@@ -442,13 +481,13 @@ function showResults() {
     }
 
     let grade = "F";
-    let gradeColor = "#ef4444";
-    if (accuracy >= 95 && missCount === 0) { grade = "S+"; gradeColor = "#f59e0b"; }
-    else if (accuracy >= 90) { grade = "S"; gradeColor = "#f59e0b"; }
-    else if (accuracy >= 80) { grade = "A"; gradeColor = "#10b981"; }
-    else if (accuracy >= 70) { grade = "B"; gradeColor = "#3b82f6"; }
-    else if (accuracy >= 60) { grade = "C"; gradeColor = "#8b5cf6"; }
-    else if (accuracy >= 40) { grade = "D"; gradeColor = "#f97316"; }
+    let gradeColor = "#ff5c7a";
+    if (accuracy >= 95 && missCount === 0) { grade = "S+"; gradeColor = "#ffd447"; }
+    else if (accuracy >= 90) { grade = "S"; gradeColor = "#ffd447"; }
+    else if (accuracy >= 80) { grade = "A"; gradeColor = "#5ce1e6"; }
+    else if (accuracy >= 70) { grade = "B"; gradeColor = "#ffffff"; }
+    else if (accuracy >= 60) { grade = "C"; gradeColor = "#71c6e2"; }
+    else if (accuracy >= 40) { grade = "D"; gradeColor = "#ff9f5c"; }
 
     updateRating(`GRADE: ${grade}`, gradeColor);
 
@@ -480,7 +519,7 @@ function saveHighScore() {
             localStorage.setItem('highscore_' + currentSongId, score);
             const hsEl = document.getElementById("highScoreText");
             if (hsEl) hsEl.innerText = score;
-            updateRating("NEW HIGH SCORE", "#f59e0b");
+            updateRating("NEW HIGH SCORE", "#ffd447");
         }
     }
 }

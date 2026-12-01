@@ -140,7 +140,7 @@
             const dropdown = document.getElementById('songDropdown');
 
             if (songDataList.length === 0) {
-                container.innerHTML = `<div style="text-align: center; color: #f87171; padding: 20px;">No songs found. Try loading a custom JSON chart.</div>`;
+                container.innerHTML = `<div style="text-align: center; color: var(--accent-red); padding: 20px;">No songs found. Try loading a custom JSON chart.</div>`;
                 dropdown.innerHTML = `<option value="">No songs found</option>`;
                 return;
             }
@@ -228,5 +228,6 @@
 
         initSongSelect();
     </script>
+    <script src="fx.js"></script>
 </body>
 </html>
